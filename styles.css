@@ -570,6 +570,34 @@ h1, h2, h3, .wordmark {
 .catalog-head { margin-bottom: 1.8rem; }
 .catalog-head > p { white-space: nowrap; }
 
+.catalog-workbench {
+  padding: clamp(.68rem, 1.35vw, 1rem) clamp(.7rem, 1.65vw, 1.5rem);
+  margin-bottom: .55rem;
+  border: 1px solid var(--rule);
+  border-top: 2px solid #8a7257;
+  background: #edebdf;
+}
+
+.catalog-workbench .stock-toolbar {
+  padding-top: .52rem;
+  border-top: 1px solid var(--rule);
+}
+
+.catalog-workbench #open-list {
+  min-height: 2.75rem;
+  padding: .38rem .75rem;
+  margin-left: auto;
+  background: var(--paper-light);
+}
+
+.catalog-workbench #open-list:hover { background: #e4e8da; }
+.catalog-workbench .stock-disclaimer { margin-bottom: 0; }
+
+@media (min-width: 980px) {
+  .collection-grid { align-items: end; }
+  .collection-hydrangeas { min-height: clamp(24rem, 37vw, 35rem); }
+}
+
 .catalog-controls {
   display: flex;
   justify-content: space-between;
@@ -1127,6 +1155,7 @@ h1, h2, h3, .wordmark {
   .garden-copy .text-link { margin-top: .45rem; }
 
   .catalog-controls { flex-direction: column; }
+  .catalog-workbench #open-list { margin-left: 0; }
   .search-field { flex-basis: auto; }
   .catalog-results { grid-template-columns: minmax(0, 1fr); }
   .product-row:nth-child(2) { border-top: 0; }

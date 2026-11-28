@@ -8,7 +8,7 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Рыжики — питомник растений · Демо</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
-  <link rel="stylesheet" href="./styles.css?v=plant-cards">
+  <link rel="stylesheet" href="./styles.css?v=plant-cards-2">
   <script src="./catalog-data.js" defer></script>
   <script src="./plant-photos.js" defer></script>
   <link rel="stylesheet" href="./manager.css?v=plant-cards">
@@ -150,27 +150,29 @@
         <p>Прайс от 20.04.2026 · Цены без НДС</p>
       </div>
 
-      <div class="catalog-controls">
-        <div class="filters" role="group" aria-label="Группа растений">
-          <button type="button" data-filter="all" aria-pressed="true">Все</button>
-          <button type="button" data-filter="hydrangeas" aria-pressed="false">Гортензии</button>
-          <button type="button" data-filter="rhododendrons" aria-pressed="false">Рододендроны</button>
-          <button type="button" data-filter="azaleas" aria-pressed="false">Азалии</button>
-          <button type="button" data-filter="berries" aria-pressed="false">Ягодные</button>
+      <div class="catalog-workbench">
+        <div class="catalog-controls">
+          <div class="filters" role="group" aria-label="Группа растений">
+            <button type="button" data-filter="all" aria-pressed="true">Все</button>
+            <button type="button" data-filter="hydrangeas" aria-pressed="false">Гортензии</button>
+            <button type="button" data-filter="rhododendrons" aria-pressed="false">Рододендроны</button>
+            <button type="button" data-filter="azaleas" aria-pressed="false">Азалии</button>
+            <button type="button" data-filter="berries" aria-pressed="false">Ягодные</button>
+          </div>
+          <div class="search-field">
+            <label for="query" class="visually-hidden">Поиск по сорту</label>
+            <span class="search-mark" aria-hidden="true"></span>
+            <input type="search" id="query" placeholder="Найти сорт" autocomplete="off" spellcheck="false">
+          </div>
         </div>
-        <div class="search-field">
-          <label for="query" class="visually-hidden">Поиск по сорту</label>
-          <span class="search-mark" aria-hidden="true"></span>
-          <input type="search" id="query" placeholder="Найти сорт" autocomplete="off" spellcheck="false">
-        </div>
-      </div>
 
-      <div class="stock-toolbar">
-        <label class="container-filter"><span>Контейнер</span><select id="container-filter"><option value="">Любой</option></select></label>
-        <label class="stock-filter"><input id="stock-filter" type="checkbox"> Только в наличии</label>
-        <button type="button" id="open-list" class="text-link" aria-haspopup="dialog">Вставить список из Excel</button>
+        <div class="stock-toolbar">
+          <label class="container-filter"><span>Контейнер</span><select id="container-filter"><option value="">Любой</option></select></label>
+          <label class="stock-filter"><input id="stock-filter" type="checkbox"> Только в наличии</label>
+          <button type="button" id="open-list" class="button button-paper" aria-haspopup="dialog">Вставить список из Excel</button>
+        </div>
+        <p class="stock-disclaimer">Остатки демонстрационные. Они меняются при работе с деморезервом в кабинете.</p>
       </div>
-      <p class="stock-disclaimer">Остатки демонстрационные. Они меняются при работе с деморезервом в кабинете.</p>
 
       <div class="palette-filter" id="palette-filter" hidden>
         <p>Подборка «<span id="palette-name"></span>»</p>
