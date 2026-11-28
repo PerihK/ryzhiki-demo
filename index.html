@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Демо оптового каталога питомника «Рыжики». Садовые композиции, растения из прайса и тестовая заявка.">
+  <meta name="theme-color" content="#18271f">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Рыжики — питомник растений · Демо</title>
+  <link rel="icon" href="./assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./catalog-data.js" defer></script>
+  <script src="./plant-photos.js" defer></script>
+  <script src="./order.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#catalog">Перейти к каталогу</a>
+
+  <div class="front">
+    <picture class="hero-picture">
+      <source media="(max-width: 720px)" srcset="./assets/cover-mobile.webp">
+      <img src="./assets/cover-1774.webp" srcset="./assets/cover-1120.webp 1120w, ./assets/cover-1774.webp 1774w" sizes="100vw" width="1774" height="887" alt="" fetchpriority="high">
+    </picture>
+
+    <header class="masthead layout">
+      <a class="wordmark" href="#top" aria-label="Рыжики, на главную">
+        <span class="flower-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Рыжики</span>
+      </a>
+      <nav aria-label="Основная навигация">
+        <a href="#collections">Коллекции</a>
+        <a href="#gardens">Композиции</a>
+        <a href="#catalog">Каталог</a>
+      </nav>
+      <button class="cart-trigger" id="cart-trigger" type="button" aria-haspopup="dialog" disabled>
+        Заявка<span id="cart-count" hidden></span>
+      </button>
+    </header>
+
+    <section class="hero layout" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="overline hero-place">Питомник · Ленинградская область</p>
+        <h1 id="hero-title">Растения<br>северного сада</h1>
+        <p class="hero-description">Гортензии, рододендроны и азалии для ландшафтных проектов.</p>
+        <a class="button button-gold" href="#catalog">Открыть каталог</a>
+      </div>
+      <div class="hero-foot">
+        <a href="#gardens">Садовые композиции</a>
+        <span>Демонстрационная версия</span>
+      </div>
+    </section>
+  </div>
+
+  <main>
+    <section class="collections layout" id="collections" aria-labelledby="collections-title">
+      <div class="section-head">
+        <h2 id="collections-title">Коллекции питомника</h2>
+        <p>Оптовый ассортимент · Сезон 2026</p>
+      </div>
+      <div class="collection-grid">
+        <a class="collection collection-hydrangeas" href="#catalog" data-group="hydrangeas">
+          <img src="./assets/plants/limelight-preview.webp" alt="" width="1200" height="801" loading="lazy">
+          <div><h3>Гортензии</h3><p data-count="hydrangeas"></p></div>
+        </a>
+        <a class="collection collection-rhododendrons" href="#catalog" data-group="rhododendrons">
+          <img src="./assets/plants/roseum-preview.webp" alt="" width="1200" height="800" loading="lazy">
+          <div><h3>Рододендроны</h3><p data-count="rhododendrons"></p></div>
+        </a>
+        <a class="collection collection-azaleas" href="#catalog" data-group="azaleas">
+          <img src="./assets/plants/japonicum-preview.webp" alt="" width="1200" height="800" loading="lazy">
+          <div><h3>Азалии</h3><p data-count="azaleas"></p></div>
+        </a>
+      </div>
+    </section>
+
+    <section class="garden-section" id="gardens" aria-labelledby="gardens-title">
+      <div class="layout garden-layout">
+        <div class="section-head">
+          <h2 id="gardens-title">Садовые композиции</h2>
+          <p>Подборки растений из каталога</p>
+        </div>
+        <div class="garden-tabs" role="group" aria-label="Садовая композиция">
+          <button type="button" data-garden="edge" aria-pressed="true" aria-controls="garden-edge">Светлая опушка</button>
+          <button type="button" data-garden="pines" aria-pressed="false" aria-controls="garden-pines">Под кронами сосен</button>
+        </div>
+        <article class="garden-panel" id="garden-edge">
+          <figure class="garden-illustration">
+            <div class="garden-image">
+              <img src="./assets/garden-960.webp" srcset="./assets/garden-960.webp 960w, ./assets/garden-1774.webp 1774w" sizes="(max-width: 760px) 93vw, 63vw" width="1774" height="887" loading="lazy" alt="Изгибающаяся гравийная дорожка вдоль групп светлых гортензий">
+              <button class="garden-point" type="button" data-garden-plant="33" style="--x: 69%; --y: 42%;" aria-label="Открыть Bobo" aria-haspopup="dialog"><span aria-hidden="true">Bobo</span></button>
+              <button class="garden-point" type="button" data-garden-plant="78" style="--x: 79%; --y: 29%;" aria-label="Открыть Limelight" aria-haspopup="dialog"><span aria-hidden="true">Limelight</span></button>
+              <button class="garden-point" type="button" data-garden-plant="26" style="--x: 89%; --y: 59%;" aria-label="Открыть Angels Blush" aria-haspopup="dialog"><span aria-hidden="true">Angels Blush</span></button>
+            </div>
+            <figcaption>Эскиз посадки · Нажмите на метку, чтобы открыть сорт</figcaption>
+          </figure>
+          <div class="garden-copy">
+            <h3>Светлая опушка</h3>
+            <p>У тропы небольшие группы Bobo. За ними бело-зелёный Limelight и розовеющие метёлки Angels Blush.</p>
+            <a href="#catalog" class="text-link" data-palette="edge">Смотреть 3 сорта</a>
+          </div>
+        </article>
+        <article class="garden-panel" id="garden-pines" hidden>
+          <figure class="garden-illustration">
+            <div class="garden-image">
+              <img src="./assets/garden-woodland.webp" width="1200" height="900" loading="lazy" alt="Розовые рододендроны на каменистом склоне в сосновом саду">
+              <button class="garden-point" type="button" data-garden-plant="214" style="--x: 34%; --y: 48%;" aria-label="Открыть Haaga" aria-haspopup="dialog"><span aria-hidden="true">Haaga</span></button>
+              <button class="garden-point" type="button" data-garden-plant="215" style="--x: 84%; --y: 52%;" aria-label="Открыть Helsinki University" aria-haspopup="dialog"><span aria-hidden="true">Helsinki University</span></button>
+            </div>
+            <figcaption>Эскиз посадки · Нажмите на метку, чтобы открыть сорт</figcaption>
+          </figure>
+          <div class="garden-copy">
+            <h3>Под кронами сосен</h3>
+            <p>Розовые соцветия Haaga и Helsinki University на фоне камня, мха и тёмных стволов.</p>
+            <a href="#catalog" class="text-link" data-palette="pines">Смотреть 2 сорта</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="catalog layout" id="catalog" aria-labelledby="catalog-title">
+      <div class="section-head catalog-head">
+        <div><p class="overline catalog-overline">Для оптовых покупателей</p><h2 id="catalog-title">Каталог растений</h2></div>
+        <p>Прайс от 20.04.2026 · Цены без НДС</p>
+      </div>
+
+      <div class="catalog-controls">
+        <div class="filters" role="group" aria-label="Группа растений">
+          <button type="button" data-filter="all" aria-pressed="true">Все</button>
+          <button type="button" data-filter="hydrangeas" aria-pressed="false">Гортензии</button>
+          <button type="button" data-filter="rhododendrons" aria-pressed="false">Рододендроны</button>
+          <button type="button" data-filter="azaleas" aria-pressed="false">Азалии</button>
+          <button type="button" data-filter="berries" aria-pressed="false">Ягодные</button>
+        </div>
+        <div class="search-field">
+          <label for="query" class="visually-hidden">Поиск по сорту</label>
+          <span class="search-mark" aria-hidden="true"></span>
+          <input type="search" id="query" placeholder="Найти сорт" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+
+      <div class="palette-filter" id="palette-filter" hidden>
+        <p>Подборка «<span id="palette-name"></span>»</p>
+        <button class="text-link" type="button" id="clear-palette">Сбросить</button>
+      </div>
+      <p class="result-note" id="result-note" aria-live="polite"></p>
+      <div class="catalog-results" id="catalog-results"></div>
+      <button class="button button-paper" type="button" id="show-more" hidden>Показать ещё</button>
+      <noscript><p>Для поиска и оформления тестовой заявки включите JavaScript.</p></noscript>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="layout footer-inner">
+      <a class="wordmark" aria-label="Рыжики, на главную" href="#top">
+        <span class="flower-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Рыжики</span>
+      </a>
+      <div class="footer-meta">
+        <p>Концепт сайта питомника</p>
+        <a href="https://kiriw.ru/">Кирилл · Портфолио</a>
+      </div>
+    </div>
+    <details class="layout photo-credits" id="photo-credits">
+      <summary>Источники фотографий</summary>
+      <p>Фотографии с Wikimedia Commons. Для сайта изменены размер, формат и кадрирование превью. Садовые сцены — визуализации концепта.</p>
+      <ul id="photo-credits-list"></ul>
+    </details>
+  </footer>
+
+  <button type="button" class="button button-dark quick-cart" id="quick-cart" aria-haspopup="dialog" hidden></button>
+
+  <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-inner">
+      <div class="sheet-top">
+        <p id="sheet-context">Оптовый каталог «Рыжиков»</p>
+        <button class="close-sheet" id="close-sheet" type="button" aria-label="Закрыть"><span aria-hidden="true"></span></button>
+      </div>
+      <div class="sheet-scroll" id="sheet-scroll">
+        <div id="sheet-body"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <template id="product-template">
+    <figure class="sheet-plant-image" id="sheet-photo" hidden>
+      <a class="sheet-photo-link" id="sheet-photo-link" target="_blank" rel="noopener">
+        <img width="700" height="352" alt="" id="sheet-image">
+        <span id="sheet-image-caption"></span>
+      </a>
+      <figcaption id="sheet-photo-credit"></figcaption>
+    </figure>
+    <p class="overline sheet-overline" id="sheet-kind"></p>
+    <h2 id="sheet-title" tabindex="-1"></h2>
+    <form id="plant-form" novalidate>
+      <fieldset class="size-options">
+        <legend>Контейнер</legend>
+        <div class="option-list" id="size-options"></div>
+      </fieldset>
+      <div class="quantity-row">
+        <div>
+          <label class="field-label" for="quantity">Количество, шт.</label>
+          <div class="quantity-control">
+            <button id="decrease" type="button" aria-label="Уменьшить количество">−</button>
+            <input id="quantity" type="text" inputmode="numeric" value="1" maxlength="4" required aria-describedby="quantity-error">
+            <button id="increase" type="button" aria-label="Увеличить количество">+</button>
+          </div>
+        </div>
+        <p class="unit"><span id="unit-price"></span><small>за шт., без НДС</small></p>
+      </div>
+      <p id="quantity-error" class="field-error" role="alert" hidden>Укажите целое количество от 1 до 9999.</p>
+      <div class="total-row">
+        <span>Сумма<br><small>без НДС</small></span>
+        <output id="plant-total" for="quantity" aria-live="polite"></output>
+      </div>
+      <button class="button button-dark sheet-action" type="submit">Добавить в заявку</button>
+    </form>
+  </template>
+
+  <template id="cart-template">
+    <h2 id="sheet-title" tabindex="-1">Оптовая заявка</h2>
+    <p class="sheet-description" id="cart-description">Проверьте растения и количество перед отправкой.</p>
+    <ul class="cart-lines" id="cart-lines"></ul>
+    <div id="cart-total-wrap" hidden>
+      <div class="total-row"><span>Итого<br><small>без НДС</small></span><strong id="cart-total"></strong></div>
+      <button type="button" class="button button-dark sheet-action" id="submit-order">Отправить тестовую заявку</button>
+      <p class="sheet-note">Цены взяты из присланного прайса «Рыжиков» от 20.04.2026. Заявка тестовая и остаётся в демо.</p>
+    </div>
+    <button type="button" class="button button-paper sheet-action continue">В каталог</button>
+  </template>
+
+  <template id="receipt-template">
+    <p class="overline sheet-overline">Тестовая заявка</p>
+    <h2 id="sheet-title" tabindex="-1">Что увидит менеджер</h2>
+    <ul class="receipt-lines" id="receipt-lines"></ul>
+    <div class="total-row"><span>Итого<br><small>без НДС</small></span><strong id="receipt-total"></strong></div>
+    <p class="sheet-note">Заявка сформирована в этом браузере.</p>
+    <button type="button" class="button button-dark sheet-action continue">В каталог</button>
+  </template>
+</body>
+</html>
