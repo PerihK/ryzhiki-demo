@@ -150,14 +150,23 @@ const DemoStore = (() => {
     });
   }
 
-  function setStock(key, count) {
+  function setStock(changes) {
     return update(state => {
-      if (!variants.has(key) || !Number.isInteger(count) || count > maxQuantity || count < 0) {
-        throw new Error('Укажите остаток от 0 до 9999 шт.');
+      for (const { key, count, previous } of changes) {
+        const variant = variants.get(key);
+        if (!variant || !Number.isInteger(count) || count > maxQuantity || count < 0) {
+          throw new Error('Укажите остаток от 0 до 9999 шт.');
+        }
+        const current = stock(state, key);
+        if (current.onSite !== previous && count !== current.onSite) {
+          throw new Error('Остаток ' + variant.size + ' изменился. Проверьте данные перед сохранением.');
+        }
+        if (count < current.reserved) {
+          throw new Error('В ' + variant.size + ' уже в резерве ' + current.reserved + ' шт.');
+        }
       }
-      const current = stock(state, key);
-      if (count < current.reserved) throw new Error('На площадке должно быть не меньше ' + current.reserved + ' шт., уже стоящих в резерве.');
-      state.stock[key] = { count, at: new Date().toISOString() };
+      const at = new Date().toISOString();
+      for (const { key, count } of changes) state.stock[key] = { count, at };
     });
   }
 

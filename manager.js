@@ -25,11 +25,12 @@
   const day = new Intl.DateTimeFormat('ru-RU', {
     dateStyle: 'long', timeZone: 'Europe/Moscow',
   });
-  const variants = [...DemoStore.variants.values()];
+  const stockDrafts = new Map();
+  const stockNotices = new Map();
   let state = DemoStore.read();
   let active = url.searchParams.get('request');
   let mode = url.searchParams.get('tab') === 'stock' ? 'stock' : 'orders';
-  let stockLimit = 12;
+  let stockLimit = 8;
   let busy = false;
 
   function el(tag, text, className) {
@@ -343,62 +344,164 @@
     refresh();
   }
 
+  function stockCard(plant) {
+    const card = el('form', '', 'stock-card');
+    card.dataset.plant = plant.id;
+    card.noValidate = true;
+    const title = el('h3', plant.name);
+    title.tabIndex = -1;
+    title.id = 'stock-title-' + plant.id;
+    card.setAttribute('aria-labelledby', title.id);
+
+    const header = el('div', '', 'stock-card-header');
+    const photo = PLANT_PHOTOS[plant.id];
+    if (photo) {
+      const image = el('img', '', 'stock-portrait');
+      image.src = './assets/plants/' + photo.file + '-thumb.webp';
+      image.alt = '';
+      image.width = 180;
+      image.height = 180;
+      image.loading = 'lazy';
+      header.append(image);
+    }
+    const name = el('div');
+    name.append(el('p', plantKind(plant), 'work-muted'), title);
+    header.append(name);
+
+    const table = el('table', '', 'stock-matrix');
+    const head = table.createTHead().insertRow();
+    for (const label of ['Контейнер', 'На площадке', 'Резерв', 'Доступно']) {
+      const cell = el('th', label);
+      cell.scope = 'col';
+      head.append(cell);
+    }
+    const body = table.createTBody();
+    const fields = plant.sizes.map(([size]) => {
+      const key = plant.id + ':' + size;
+      const counts = DemoStore.stock(state, key);
+      const row = body.insertRow();
+      const label = el('th', size);
+      label.scope = 'row';
+      row.append(label);
+      const input = el('input');
+      input.type = 'text';
+      input.inputMode = 'numeric';
+      input.maxLength = 4;
+      input.value = stockDrafts.get(key)?.value ?? String(counts.onSite);
+      input.dataset.stockKey = key;
+      input.setAttribute('aria-label', 'На площадке ' + plant.name + ' ' + size);
+      row.insertCell().append(input);
+      row.insertCell().textContent = integers.format(counts.reserved);
+      const availability = row.insertCell();
+      availability.className = counts.available ? 'stock-available' : 'stock-zero';
+      availability.textContent = integers.format(counts.available);
+      return { key, size, counts, input, row };
+    });
+
+    const actions = el('div', '', 'stock-card-actions');
+    const save = el('button', 'Сохранить остатки', 'button button-dark');
+    save.type = 'submit';
+    const reset = button('Сбросить', 'text-link', () => {
+      for (const field of fields) {
+        stockDrafts.delete(field.key);
+        field.input.value = String(field.counts.onSite);
+      }
+      stockNotices.delete(plant.id);
+      refresh();
+      title.focus({ preventScroll: true });
+    });
+    const notice = el('p', '', 'work-feedback');
+    notice.setAttribute('role', 'status');
+    actions.append(save, reset, notice);
+    card.append(header, table, actions);
+
+    function refresh() {
+      const changes = [];
+      let issue = '';
+      for (const { key, size, counts, input, row } of fields) {
+        const count = /^[0-9]+$/.test(input.value) ? Number(input.value) : null;
+        const previous = stockDrafts.get(key)?.previous ?? counts.onSite;
+        const changed = count !== counts.onSite;
+        const stale = changed && previous !== counts.onSite;
+        const invalid = count === null || count > DemoStore.maxQuantity || count < counts.reserved;
+        row.classList.toggle('stock-dirty', changed);
+        if (invalid || stale) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+
+        if (changed) {
+          stockDrafts.set(key, { value: input.value, previous });
+          changes.push({ key, count, previous });
+        } else {
+          stockDrafts.delete(key);
+        }
+
+        if (stale) issue ||= size + ': остаток изменился в другой вкладке. Сбросьте правку и проверьте количество.';
+        else if (invalid) issue ||= count === null || count > DemoStore.maxQuantity
+          ? size + ': укажите целое количество от 0 до 9999.'
+          : size + ': в резерве уже ' + counts.reserved + ' шт.';
+      }
+
+      save.disabled = !!issue || !changes.length;
+      reset.hidden = !changes.length;
+      notice.textContent = issue || (changes.length ? '' : stockNotices.get(plant.id) || '');
+      return changes;
+    }
+
+    table.addEventListener('input', () => {
+      stockNotices.delete(plant.id);
+      refresh();
+    });
+
+    card.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (busy) return;
+      const changes = refresh();
+      if (save.disabled) return;
+      busy = true;
+      save.disabled = true;
+      try {
+        await DemoStore.setStock(changes);
+        for (const { key } of changes) stockDrafts.delete(key);
+        stockNotices.set(plant.id, changes.length === 1 ? 'Остаток сохранён.' : 'Остатки сохранены.');
+        render();
+        document.getElementById(title.id)?.focus({ preventScroll: true });
+      } catch (error) {
+        render();
+        const updated = stockRows.querySelector('[data-plant="' + plant.id + '"] .work-feedback');
+        if (updated) updated.textContent = error.message;
+      } finally {
+        busy = false;
+      }
+    });
+
+    refresh();
+    return card;
+  }
+
   function renderStock() {
+    const focused = document.activeElement;
+    const focusKey = focused?.dataset.stockKey;
+    const selection = focusKey ? [focused.selectionStart, focused.selectionEnd] : null;
     const terms = normalize(stockQuery.value).split(/[\s,]+/).filter(Boolean);
-    const matching = variants.filter(item => {
-      const label = normalize([item.name, item.note, item.kind].join(' '));
+    const matching = orderedPlants.filter(plant => {
+      const label = normalize([plant.name, plant.note, plant.kind].join(' '));
       return terms.every(term => /^[cс][0-9]/.test(term)
-        ? item.size.toLowerCase() === term.replace('с', 'c')
+        ? plant.sizes.some(([size]) => size.toLowerCase() === term.replace('с', 'c'))
         : label.includes(term));
     });
     document.querySelector('#stock-result').textContent = matching.length
-      ? 'Показано ' + Math.min(stockLimit, matching.length) + ' из ' + matching.length
-      : 'По этому запросу позиции не найдены.';
-    stockRows.replaceChildren(...matching.slice(0, stockLimit).map(item => {
-      const counts = DemoStore.stock(state, item.key);
-      const row = el('form', '', 'stock-work-row');
-      const identity = el('div');
-      identity.append(el('h3', item.name), el('p', item.size + ' · ' + rubles.format(item.price) + ' за шт.', 'work-muted'));
-      const countsView = facts([
-        ['В резерве', integers.format(counts.reserved) + ' шт.'],
-        ['Доступно', integers.format(counts.available) + ' шт.'],
-      ], 'stock-work-counts');
-      const edit = el('div', '', 'stock-edit');
-      const input = el('input');
-      input.type = 'number';
-      input.min = String(counts.reserved);
-      input.max = String(DemoStore.maxQuantity);
-      input.required = true;
-      input.value = String(counts.onSite);
-      input.setAttribute('aria-label', 'На площадке ' + item.name + ' ' + item.size);
-      const label = el('label', 'На площадке');
-      label.append(input);
-      const save = el('button', 'Сохранить', 'button button-paper');
-      save.type = 'submit';
-      const message = el('p', '', 'work-feedback');
-      message.setAttribute('role', 'status');
-      edit.append(label, save, message);
-      row.append(identity, countsView, edit);
-      row.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (busy) return;
-        busy = true;
-        save.disabled = true;
-        try {
-          await DemoStore.setStock(item.key, input.valueAsNumber);
-          render();
-          const newField = [...stockRows.querySelectorAll('input')].find(field => field.getAttribute('aria-label') === input.getAttribute('aria-label'));
-          newField?.closest('form')?.querySelector('.work-feedback').replaceChildren('Остаток обновлён.');
-        } catch (error) {
-          message.textContent = error.message;
-          save.disabled = false;
-        } finally {
-          busy = false;
-        }
-      });
-      return row;
-    }));
+      ? 'Сортов и видов показано ' + Math.min(stockLimit, matching.length) + ' из ' + matching.length
+      : 'Растения по этому запросу не найдены.';
+    stockRows.replaceChildren(...matching.slice(0, stockLimit).map(stockCard));
     moreStock.hidden = stockLimit >= matching.length;
+
+    if (focusKey) {
+      const input = [...stockRows.querySelectorAll('input')].find(field => field.dataset.stockKey === focusKey);
+      if (input) {
+        input.focus({ preventScroll: true });
+        input.setSelectionRange(...selection);
+      }
+    }
   }
 
   Object.entries(statuses).forEach(([key,label]) => queueFilter.append(new Option(label, key)));
@@ -409,11 +512,11 @@
     render();
   }));
   stockQuery.addEventListener('input', () => {
-    stockLimit = 12;
+    stockLimit = 8;
     renderStock();
   });
   moreStock.addEventListener('click', () => {
-    stockLimit += 12;
+    stockLimit += 8;
     renderStock();
   });
   DemoStore.subscribe(() => { if (!busy) render(); });

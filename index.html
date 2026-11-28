@@ -8,18 +8,19 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Рыжики — питомник растений · Демо</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
-  <link rel="stylesheet" href="./styles.css?v=inventory">
+  <link rel="stylesheet" href="./styles.css?v=plant-cards">
   <script src="./catalog-data.js" defer></script>
   <script src="./plant-photos.js" defer></script>
-  <link rel="stylesheet" href="./manager.css?v=inventory">
-  <script src="./demo-store.js?v=inventory" defer></script>
-  <script src="./order.js?v=inventory" defer></script>
-  <script src="./manager.js?v=inventory" defer></script>
+  <link rel="stylesheet" href="./manager.css?v=plant-cards">
+  <script src="./demo-store.js?v=plant-cards" defer></script>
+  <script src="./order.js?v=plant-cards" defer></script>
+  <script src="./manager.js?v=plant-cards" defer></script>
 </head>
 <body id="top">
   <div id="shop-view">
   <a class="skip-link" href="#catalog">Перейти к каталогу</a>
 
+  <div class="opening">
   <div class="front">
     <picture class="hero-picture">
       <source media="(max-width: 720px)" srcset="./assets/cover-mobile.webp">
@@ -44,7 +45,7 @@
     <section class="hero layout" aria-labelledby="hero-title">
       <div class="hero-copy">
         <p class="overline hero-place">Питомник · Ленинградская область</p>
-        <h1 id="hero-title">Растения<br>северного сада</h1>
+        <h1 id="hero-title">Растения<br><span>северного сада</span></h1>
         <p class="hero-description">Оптовый каталог с остатками по контейнерам. Соберите ведомость растений и передайте её менеджеру.</p>
         <div class="hero-actions">
           <button class="button button-gold" id="try-order" type="button" aria-haspopup="dialog" disabled>Попробовать оптовый заказ</button>
@@ -57,6 +58,24 @@
         <span>Демо KIRIW</span>
       </div>
     </section>
+  </div>
+  <div class="layout hero-stock-shell">
+    <aside class="hero-stock-card" aria-labelledby="hero-stock-title">
+      <div class="hero-stock-heading">
+        <div>
+          <p class="overline">Демо-остатки</p>
+          <h2 id="hero-stock-title">Angels Blush</h2>
+        </div>
+        <img src="./assets/plants/angels-blush-thumb.webp" alt="" width="180" height="180">
+      </div>
+      <dl class="hero-stock-numbers">
+        <div><dt>C3</dt><dd data-hero-stock="C3">—</dd></div>
+        <div><dt>C5</dt><dd data-hero-stock="C5">—</dd></div>
+        <div><dt>C25</dt><dd data-hero-stock="C25">—</dd></div>
+      </dl>
+      <button type="button" class="text-link" id="hero-stock-open" aria-haspopup="dialog" disabled>Смотреть все контейнеры</button>
+    </aside>
+  </div>
   </div>
 
   <main>
@@ -338,7 +357,7 @@
       </div>
       <section id="work-stock" class="work-stock" hidden>
         <header class="work-stock-heading">
-          <div><h2>Остатки по контейнерам</h2><p>Доступно покупателю = на площадке минус деморезерв.</p></div>
+          <div><h2>Остатки по сортам</h2><p>Укажите количество на площадке. Из него вычитается деморезерв.</p></div>
           <label>Сорт или контейнер<input type="search" id="stock-query" placeholder="Angels Blush, C25"></label>
         </header>
         <p class="result-note" id="stock-result" role="status"></p>

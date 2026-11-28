@@ -812,15 +812,29 @@ for (const filter of [containerFilter, stockFilter]) filter.addEventListener('ch
   renderCatalog();
 });
 openList.addEventListener('click', openPlantList);
+const heroStockButton = document.querySelector('#hero-stock-open');
+
+function renderHeroStock() {
+  const state = DemoStore.read();
+  document.querySelectorAll('[data-hero-stock]').forEach(cell => {
+    const available = DemoStore.stock(state, '26:' + cell.dataset.heroStock).available;
+    cell.textContent = integers.format(available) + ' шт.';
+  });
+}
+
+heroStockButton.disabled = false;
+heroStockButton.addEventListener('click', () => openPlant(plants.get(26)));
 tryOrder.disabled = false;
 tryOrder.addEventListener('click', () => openPlant(plants.get(26), { size: 'C25', count: 8 }));
 cartTrigger.disabled = false;
 cartTrigger.addEventListener('click', openRequest);
 quickCart.addEventListener('click', openRequest);
 DemoStore.subscribe(() => {
+  renderHeroStock();
   renderCatalog();
   if (sheet.open) syncSheet?.();
 });
 renderPhotoCredits();
+renderHeroStock();
 renderCatalog();
 updateCartButtons();

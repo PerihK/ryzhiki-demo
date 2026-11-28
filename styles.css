@@ -250,6 +250,62 @@ h1, h2, h3, .wordmark {
   padding-block: clamp(3rem, 7.5vh, 6rem) clamp(6.1rem, 12vh, 10rem);
 }
 
+.opening { position: relative; }
+
+.hero-stock-shell {
+  padding-block: 1.35rem 0;
+}
+
+.hero-stock-card {
+  display: grid;
+  gap: .75rem;
+  padding: clamp(.92rem, 1.55vw, 1.35rem) clamp(1rem, 1.85vw, 1.6rem) .5rem;
+  border: 1px solid #bcbeab;
+  border-top: 3px solid #937657;
+  background: #f2eee1;
+  color: var(--ink);
+}
+
+.hero-stock-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+}
+
+.hero-stock-heading .overline { color: var(--clay); }
+.hero-stock-heading h2 { font-size: clamp(2.25rem, 3vw, 3.5rem); line-height: .91; margin-top: .24rem; }
+.hero-stock-heading img { width: 3.8rem; height: 3.8rem; object-fit: cover; flex: none; }
+
+.hero-stock-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--rule); }
+.hero-stock-numbers div { padding: .45rem .56rem .46rem; }
+.hero-stock-numbers div:first-child { padding-left: 0; }
+.hero-stock-numbers div + div { border-left: 1px solid var(--rule); }
+.hero-stock-numbers dt { color: var(--muted); font-size: .79rem; font-weight: 700; }
+.hero-stock-numbers dd { color: var(--forest); font-weight: 790; font-variant-numeric: tabular-nums; }
+.hero-stock-card .text-link { width: fit-content; color: var(--forest); }
+
+@media (min-width: 1060px) and (min-height: 600px) {
+  .hero-stock-shell {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 4.65rem;
+    display: flex;
+    justify-content: end;
+    pointer-events: none;
+    padding: 0;
+  }
+  .hero-stock-card {
+    width: clamp(17.2rem, 24.5vw, 22rem);
+    pointer-events: auto;
+    box-shadow: 0 14px 45px #13241c48;
+  }
+}
+
+@media (min-width: 1060px) and (max-width: 1220px) {
+  .hero-stock-heading h2 { font-size: 2rem; }
+}
+
 .hero-place { color: #f2d6ae; }
 
 .hero h1 {
@@ -257,6 +313,8 @@ h1, h2, h3, .wordmark {
   font-size: clamp(5rem, 9.3vw, 10.65rem);
   line-height: .8;
 }
+
+.hero h1 span { color: #f3dfc2; }
 
 .hero-description {
   max-width: 34ch;
@@ -1048,6 +1106,8 @@ h1, h2, h3, .wordmark {
   .hero-foot a { font-size: .81rem; }
   .hero-foot span { text-align: right; font-size: .75rem; }
   .hero-actions { margin-top: 1.2rem; }
+  .hero-stock-heading img { width: 3.35rem; height: 3.35rem; }
+  .hero-stock-shell { padding-top: 1rem; }
 
   .section-head { align-items: start; flex-direction: column; }
   .section-head h2 { font-size: clamp(3.08rem, 8.6vw, 5rem); }
