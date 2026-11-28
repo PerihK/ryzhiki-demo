@@ -8,12 +8,16 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Рыжики — питомник растений · Демо</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
-  <link rel="stylesheet" href="./styles.css?v=review">
+  <link rel="stylesheet" href="./styles.css?v=inventory">
   <script src="./catalog-data.js" defer></script>
   <script src="./plant-photos.js" defer></script>
-  <script src="./order.js?v=review" defer></script>
+  <link rel="stylesheet" href="./manager.css?v=inventory">
+  <script src="./demo-store.js?v=inventory" defer></script>
+  <script src="./order.js?v=inventory" defer></script>
+  <script src="./manager.js?v=inventory" defer></script>
 </head>
 <body id="top">
+  <div id="shop-view">
   <a class="skip-link" href="#catalog">Перейти к каталогу</a>
 
   <div class="front">
@@ -41,10 +45,11 @@
       <div class="hero-copy">
         <p class="overline hero-place">Питомник · Ленинградская область</p>
         <h1 id="hero-title">Растения<br>северного сада</h1>
-        <p class="hero-description">Гортензии, рододендроны и азалии для ландшафтных проектов.</p>
+        <p class="hero-description">Оптовый каталог с остатками по контейнерам. Соберите ведомость растений и передайте её менеджеру.</p>
         <div class="hero-actions">
           <button class="button button-gold" id="try-order" type="button" aria-haspopup="dialog" disabled>Попробовать оптовый заказ</button>
           <a class="text-link" href="#catalog">Открыть каталог</a>
+          <a class="text-link" href="?view=manager">Кабинет менеджера</a>
         </div>
       </div>
       <div class="hero-foot">
@@ -141,6 +146,13 @@
         </div>
       </div>
 
+      <div class="stock-toolbar">
+        <label class="container-filter"><span>Контейнер</span><select id="container-filter"><option value="">Любой</option></select></label>
+        <label class="stock-filter"><input id="stock-filter" type="checkbox"> Только в наличии</label>
+        <button type="button" id="open-list" class="text-link" aria-haspopup="dialog">Вставить список из Excel</button>
+      </div>
+      <p class="stock-disclaimer">Остатки демонстрационные. Они меняются при работе с деморезервом в кабинете.</p>
+
       <div class="palette-filter" id="palette-filter" hidden>
         <p>Подборка «<span id="palette-name"></span>»</p>
         <button class="text-link" type="button" id="clear-palette">Сбросить</button>
@@ -211,6 +223,8 @@
         <p class="unit"><span id="unit-price"></span><small>за шт., без НДС</small></p>
       </div>
       <p id="quantity-error" class="field-error" role="alert" hidden>Укажите целое количество от 1 до 9999.</p>
+      <p class="variant-stock" id="variant-stock"></p>
+      <button class="button button-paper fill-quantity" type="button" id="fill-minimum" hidden></button>
       <div class="total-row">
         <span>Сумма<br><small>без НДС</small></span>
         <output id="plant-total" for="quantity" aria-live="polite"></output>
@@ -226,6 +240,16 @@
     <div>
       <div class="total-row"><span>Итого<br><small>без НДС</small></span><output id="cart-total" aria-live="off"></output></div>
       <p class="minimum-message" id="cart-minimum" role="status"></p>
+      <button class="button button-paper fill-quantity" type="button" id="cart-fill" hidden></button>
+      <details class="cart-delivery" id="cart-delivery">
+        <summary>Проект и получение</summary>
+        <label for="customer-project">Название проекта</label>
+        <input id="customer-project" maxlength="80">
+        <div class="cart-delivery-fields">
+          <div><label for="customer-method">Способ</label><select id="customer-method"><option>Самовывоз</option><option>Доставка</option></select></div>
+          <div><label for="customer-date">Желаемая дата</label><input id="customer-date" type="date"></div>
+        </div>
+      </details>
       <button type="button" class="button button-dark sheet-action" id="submit-order" aria-describedby="cart-minimum cart-terms" disabled>Отправить тестовую заявку</button>
       <div class="order-terms" id="cart-terms"></div>
     </div>
@@ -252,7 +276,9 @@
   <template id="receipt-template">
     <p class="overline sheet-overline">Тестовая заявка</p>
     <h2 id="sheet-title" tabindex="-1">Что увидит менеджер</h2>
-    <p class="receipt-status" id="receipt-status"></p>
+    <p class="receipt-status" id="receipt-status" role="status"></p>
+    <p class="receipt-agreement" id="receipt-agreement" hidden></p>
+    <a class="button button-paper sheet-action manager-jump" id="receipt-manager">Открыть в кабинете менеджера</a>
     <dl class="receipt-facts" id="receipt-buyer"></dl>
     <h3 class="receipt-heading">Позиции заявки</h3>
     <ul class="receipt-lines" id="receipt-lines"></ul>
@@ -267,5 +293,59 @@
     </div>
     <button type="button" class="button button-paper sheet-action continue">В каталог</button>
   </template>
+  <template id="list-template">
+    <h2 id="sheet-title" tabindex="-1">Список растений</h2>
+    <p class="sheet-description">Скопируйте из Excel три столбца: сорт, контейнер и количество. Одно растение на строку.</p>
+    <label class="field-label" for="list-input">Ведомость</label>
+    <textarea id="list-input" maxlength="12000" placeholder="Angels Blush; C3; 24&#10;Bobo; C3; 20"></textarea>
+    <button type="button" class="text-link" id="list-example">Подставить пример</button>
+    <p id="list-feedback" class="field-error" role="status" hidden></p>
+    <ul class="list-preview" id="list-preview"></ul>
+    <button type="button" class="button button-paper sheet-action" id="check-list">Проверить список</button>
+    <button type="button" class="button button-dark sheet-action continue" id="add-list" disabled>Добавить в заявку</button>
+  </template>
+  </div>
+
+  <div id="manager-view" hidden>
+    <header class="work-header">
+      <div class="layout work-header-inner">
+        <a class="wordmark" href="./index.html" aria-label="Рыжики, на главную">
+          <span class="flower-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span>Рыжики</span>
+        </a>
+        <a class="text-link" href="./index.html#catalog">Каталог покупателя</a>
+      </div>
+    </header>
+    <main class="layout work-main">
+      <header class="work-heading">
+        <p class="overline">Демо KIRIW</p>
+        <h1>Кабинет менеджера</h1>
+        <p>Тестовые заявки и остатки. Изменения видны покупателю в этом же браузере.</p>
+        <p id="manager-storage" role="status" hidden>Браузер отключил сохранение. Данные доступны, пока открыта эта страница.</p>
+      </header>
+      <nav class="work-tabs" aria-label="Разделы рабочего места">
+        <button type="button" class="button button-paper" data-work-tab="orders" aria-pressed="true">Заявки</button>
+        <button type="button" class="button button-paper" data-work-tab="stock" aria-pressed="false">Остатки</button>
+      </nav>
+      <div id="work-orders" class="work-orders">
+        <aside class="work-queue" aria-labelledby="queue-title">
+          <h2 id="queue-title">Заявки</h2>
+          <label for="queue-filter" class="visually-hidden">Статус заявки</label>
+          <select id="queue-filter"><option value="">Все статусы</option></select>
+          <ol id="work-queue"></ol>
+        </aside>
+        <section class="work-card" id="work-card" aria-label="Выбранная заявка"></section>
+      </div>
+      <section id="work-stock" class="work-stock" hidden>
+        <header class="work-stock-heading">
+          <div><h2>Остатки по контейнерам</h2><p>Доступно покупателю = на площадке минус деморезерв.</p></div>
+          <label>Сорт или контейнер<input type="search" id="stock-query" placeholder="Angels Blush, C25"></label>
+        </header>
+        <p class="result-note" id="stock-result" role="status"></p>
+        <div id="stock-rows" class="stock-rows"></div>
+        <button type="button" class="button button-paper" id="more-stock" hidden>Показать ещё</button>
+      </section>
+    </main>
+  </div>
 </body>
 </html>
