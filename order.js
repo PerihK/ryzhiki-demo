@@ -7,6 +7,7 @@ const resultNote = document.querySelector('#result-note');
 const search = document.querySelector('#query');
 const showMore = document.querySelector('#show-more');
 const paletteFilter = document.querySelector('#palette-filter');
+const tryOrder = document.querySelector('#try-order');
 const cartTrigger = document.querySelector('#cart-trigger');
 const cartCount = document.querySelector('#cart-count');
 const quickCart = document.querySelector('#quick-cart');
@@ -32,12 +33,27 @@ const rubles = new Intl.NumberFormat('ru-RU', {
 const integers = new Intl.NumberFormat('ru-RU');
 const maxQuantity = 9999;
 const pageSize = 8;
+const orderMinimum = 50000;
+const orderNotes = [
+  'В демо минимум ' + rubles.format(orderMinimum) + ' считается по сумме позиций без НДС до скидки.',
+  'Цены из прайса от 20.04.2026. Наличие, скидку и условия подтверждает питомник.',
+  'После подтверждения заказа потребуется предоплата 20% для бронирования растений.',
+  'Тестовая заявка остаётся в браузере.',
+];
+const availabilityStatus = 'Нужно подтвердить наличие';
+const demoBuyer = {
+  company: 'Ландшафтное бюро «Демо-сад»',
+  name: 'Анна Садова',
+  phone: '+7 000 000-00-00',
+  email: 'demo@example.com',
+};
+const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'Europe/Moscow' });
 
 let group = 'all';
 let palette = null;
 let limit = pageSize;
-let cart = new Map();
-let receipt = [];
+const cart = new Map();
+let receipt = null;
 let opener = null;
 
 function makeElement(tag, text, className) {
@@ -211,6 +227,7 @@ function presentSheet() {
 }
 
 function returnToCatalog() {
+  opener = document.querySelector('#catalog-title');
   sheet.close();
   catalog.scrollIntoView();
 }
@@ -223,7 +240,7 @@ function updateCartButtons() {
     ? 'Оптовая заявка, ' + integers.format(count) + ' шт.'
     : 'Оптовая заявка');
 
-  quickCart.hidden = count === 0 && receipt.length === 0;
+  quickCart.hidden = count === 0 && !receipt;
   quickCart.textContent = count ? 'Заявка · ' + integers.format(count) + ' шт.' : 'Тестовая заявка';
 }
 
@@ -233,7 +250,34 @@ function inputQuantity(input) {
   return count >= 1 && count <= maxQuantity ? count : null;
 }
 
-function openPlant(plant) {
+function bindQuantity(control, onChange) {
+  const input = control.querySelector('input');
+  const decrease = control.querySelector('[data-decrease]');
+  const increase = control.querySelector('[data-increase]');
+
+  function update() {
+    const count = inputQuantity(input);
+    decrease.disabled = count === null || count === 1;
+    increase.disabled = count === maxQuantity;
+    onChange(count);
+  }
+
+  function step(delta, event) {
+    const next = (inputQuantity(input) ?? 0) + delta;
+    input.value = String(next);
+    if (event.detail === 0 && (next === 1 || next === maxQuantity)) {
+      input.focus({ preventScroll: true });
+    }
+    update();
+  }
+
+  input.addEventListener('input', update);
+  decrease.addEventListener('click', event => step(-1, event));
+  increase.addEventListener('click', event => step(1, event));
+  return update;
+}
+
+function openPlant(plant, initial = {}) {
   setSheet('product-template', 'Оптовый каталог «Рыжиков»');
   const photo = PLANT_PHOTOS[plant.id];
   if (photo) {
@@ -255,13 +299,14 @@ function openPlant(plant) {
   document.querySelector('#sheet-kind').textContent = plantKind(plant);
 
   const options = document.querySelector('#size-options');
-  plant.sizes.forEach(([size], index) => {
+  const selectedSize = initial.size ?? plant.sizes[0][0];
+  plant.sizes.forEach(([size]) => {
     const label = makeElement('label');
     const radio = makeElement('input');
     radio.type = 'radio';
     radio.name = 'container';
     radio.value = size;
-    radio.checked = index === 0;
+    radio.checked = size === selectedSize;
     label.append(radio, makeElement('span', size));
     options.append(label);
   });
@@ -269,146 +314,254 @@ function openPlant(plant) {
   const form = document.querySelector('#plant-form');
   const quantity = document.querySelector('#quantity');
   const quantityError = document.querySelector('#quantity-error');
-  const decrease = document.querySelector('#decrease');
-  const increase = document.querySelector('#increase');
+  const invalidQuantityMessage = quantityError.textContent;
   const unit = document.querySelector('#unit-price');
   const total = document.querySelector('#plant-total');
   const prices = new Map(plant.sizes);
+  quantity.value = String(initial.count ?? 1);
 
-  function render() {
+  function render(count = inputQuantity(quantity)) {
     const size = form.elements.container.value;
     const price = prices.get(size);
-    const count = inputQuantity(quantity);
     unit.textContent = rubles.format(price);
     total.value = count === null ? '—' : rubles.format(count * price);
-    decrease.disabled = count === null || count === 1;
-    increase.disabled = count === maxQuantity;
     return { size, price, count };
   }
 
-  function validate() {
-    const valid = inputQuantity(quantity) !== null;
-    quantityError.hidden = valid;
-    if (valid) quantity.removeAttribute('aria-invalid');
-    else quantity.setAttribute('aria-invalid', 'true');
-    return valid;
+  function showQuantityError(message) {
+    quantityError.textContent = message;
+    quantityError.hidden = !message;
+    if (message) quantity.setAttribute('aria-invalid', 'true');
+    else quantity.removeAttribute('aria-invalid');
   }
 
-  form.addEventListener('input', () => {
-    render();
-    if (!quantityError.hidden) validate();
+  const updateQuantity = bindQuantity(quantity.closest('.quantity-control'), count => {
+    render(count);
+    if (count !== null) showQuantityError('');
   });
-  quantity.addEventListener('blur', validate);
-
-  decrease.addEventListener('click', () => {
-    quantity.value = inputQuantity(quantity) - 1;
-    if (quantity.value === '1') quantity.focus({ preventScroll: true });
-    render();
-    validate();
-  });
-
-  increase.addEventListener('click', () => {
-    const next = (inputQuantity(quantity) ?? 0) + 1;
-    quantity.value = next;
-    if (next === maxQuantity) quantity.focus({ preventScroll: true });
-    render();
-    validate();
+  options.addEventListener('change', updateQuantity);
+  quantity.addEventListener('blur', () => {
+    if (inputQuantity(quantity) === null) showQuantityError(invalidQuantityMessage);
   });
 
   form.addEventListener('submit', event => {
     event.preventDefault();
     const { size, price, count } = render();
-    if (!validate()) {
+    const key = plant.id + ':' + size;
+    const combined = (cart.get(key)?.count ?? 0) + (count ?? 0);
+    if (count === null || combined > maxQuantity) {
+      showQuantityError(count === null
+        ? invalidQuantityMessage
+        : 'Для одного сорта и контейнера в заявке может быть до ' + integers.format(maxQuantity) + ' шт.');
       quantity.focus();
       return;
     }
-    const key = plant.id + ':' + size;
-    const previousCount = cart.get(key)?.count ?? 0;
-    cart.set(key, { key, name: plant.name, kind: plant.kind, size, price, count: previousCount + count });
+
+    cart.set(key, { key, name: plant.name, size, price, count: combined });
     updateCartButtons();
     openCart();
   });
 
-  render();
+  updateQuantity();
   presentSheet();
 }
 
 function orderTotal(lines) {
-  return lines.reduce((total, line) => total + line.price * line.count, 0);
+  return Array.from(lines).reduce((total, line) => total + line.price * line.count, 0);
 }
 
-function cartRow(line) {
-  const row = makeElement('li', '', 'cart-line');
-  const info = makeElement('div');
-  info.append(makeElement('p', line.name, 'cart-plant'),
-    makeElement('p', line.size + ' · ' + integers.format(line.count) + ' шт.', 'cart-details'));
+function renderOrderNotes(id) {
+  const block = document.getElementById(id);
+  block.append(...orderNotes.map(note => makeElement('p', note)));
+}
 
-  const value = makeElement('div', '', 'cart-line-right');
-  const remove = makeElement('button', 'Убрать', 'text-link');
-  remove.type = 'button';
-  remove.setAttribute('aria-label', 'Убрать ' + line.name + ', ' + line.size);
-  remove.addEventListener('click', () => {
-    cart.delete(line.key);
-    updateCartButtons();
-    openCart();
+function cartRow(line, updateLine, removeLine) {
+  const row = document.querySelector('#cart-line-template').content.firstElementChild.cloneNode(true);
+  row.querySelector('.cart-plant').textContent = line.name;
+  row.querySelector('.cart-details').textContent = line.size + ' · ' + rubles.format(line.price) + ' за шт. без НДС';
+
+  const description = line.name + ', ' + line.size;
+  const input = row.querySelector('input');
+  input.value = String(line.count);
+  input.setAttribute('aria-label', 'Количество, шт. — ' + description);
+  row.querySelector('[data-decrease]').setAttribute('aria-label', 'Уменьшить количество — ' + description);
+  row.querySelector('[data-increase]').setAttribute('aria-label', 'Увеличить количество — ' + description);
+
+  const amount = row.querySelector('.cart-amount');
+  amount.textContent = rubles.format(line.price * line.count);
+  const updateQuantity = bindQuantity(input.closest('.quantity-control'), count => {
+    if (count === null) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    amount.textContent = count === null ? '—' : rubles.format(line.price * count);
+    updateLine(line, count);
   });
-  value.append(makeElement('p', rubles.format(line.count * line.price), 'cart-amount'), remove);
-  row.append(info, value);
+  updateQuantity();
+
+  const remove = row.querySelector('.cart-remove');
+  remove.setAttribute('aria-label', 'Убрать ' + description);
+  remove.addEventListener('click', () => {
+    const neighbor = row.nextElementSibling ?? row.previousElementSibling;
+    row.remove();
+    removeLine(line);
+    (neighbor?.querySelector('.cart-remove') ?? document.querySelector('.continue')).focus({ preventScroll: true });
+  });
   return row;
 }
 
 function openCart() {
-  setSheet('cart-template', 'Рыжики · Тестовый заказ');
-  const lines = Array.from(cart.values());
-  if (lines.length) {
-    document.querySelector('#cart-lines').replaceChildren(...lines.map(cartRow));
-    document.querySelector('#cart-total').textContent = rubles.format(orderTotal(lines));
-    document.querySelector('#cart-total-wrap').hidden = false;
+  setSheet('cart-template', 'Демо KIRIW · Оптовый заказ');
+  const invalidLines = new Set();
+  const lines = document.querySelector('#cart-lines');
+  const total = document.querySelector('#cart-total');
+  const minimum = document.querySelector('#cart-minimum');
+  const submit = document.querySelector('#submit-order');
+  const description = document.querySelector('#cart-description');
 
-    document.querySelector('#submit-order').addEventListener('click', () => {
-      receipt = Array.from(cart.values());
-      cart = new Map();
-      updateCartButtons();
-      openReceipt();
-    });
-  } else {
-    document.querySelector('#cart-description').textContent = 'Выберите растения и добавьте их из каталога.';
+  function refresh() {
+    const amount = orderTotal(cart.values());
+    const valid = invalidLines.size === 0;
+    const remaining = Math.max(0, orderMinimum - amount);
+    total.value = valid ? rubles.format(amount) : '—';
+    minimum.textContent = valid
+      ? remaining ? 'До минимума ' + rubles.format(remaining) : ''
+      : 'Укажите количество от 1 до ' + integers.format(maxQuantity) + ' для каждой позиции.';
+    description.textContent = cart.size ? 'Количество можно изменить прямо здесь.' : 'Выберите растения и добавьте их из каталога.';
+    submit.disabled = !valid || remaining > 0;
+    updateCartButtons();
   }
+
+  function updateLine(line, count) {
+    if (count === null) invalidLines.add(line.key);
+    else {
+      invalidLines.delete(line.key);
+      line.count = count;
+    }
+    refresh();
+  }
+
+  function removeLine(line) {
+    invalidLines.delete(line.key);
+    cart.delete(line.key);
+    refresh();
+  }
+
+  lines.replaceChildren(...Array.from(cart.values(), line => cartRow(line, updateLine, removeLine)));
+  renderOrderNotes('cart-terms');
+  refresh();
+
+  submit.addEventListener('click', () => {
+    refresh();
+    if (submit.disabled) return;
+    receipt = {
+      lines: Array.from(cart.values(), line => ({ ...line })),
+      desiredDate: dateFormat.format(Date.now() + 14 * 86400000),
+    };
+    cart.clear();
+    updateCartButtons();
+    openReceipt();
+  });
 
   document.querySelector('.continue').addEventListener('click', returnToCatalog);
   presentSheet();
+}
+
+function lineFields(line) {
+  return [
+    ['Сорт', line.name],
+    ['Контейнер', line.size],
+    ['Количество', integers.format(line.count) + ' шт.'],
+    ['Цена за шт. без НДС', rubles.format(line.price)],
+    ['Сумма без НДС', rubles.format(line.count * line.price)],
+  ];
+}
+
+function buyerFields(data) {
+  return [
+    ['Покупатель (демо)', demoBuyer.company],
+    ['Контакт', demoBuyer.name],
+    ['Телефон', demoBuyer.phone],
+    ['Email', demoBuyer.email],
+    ['Желаемая дата получения', data.desiredDate],
+  ];
+}
+
+function appendDetails(list, fields) {
+  for (const [label, value] of fields) {
+    const row = makeElement('div');
+    row.append(makeElement('dt', label), makeElement('dd', value));
+    list.append(row);
+  }
 }
 
 function receiptEntry(line) {
   const item = makeElement('li');
   const details = makeElement('dl');
-
-  const rows = [
-    ['Сорт', line.name],
-    ['Контейнер', line.size],
-    ['Количество', integers.format(line.count) + ' шт.'],
-    ['Сумма без НДС', rubles.format(line.count * line.price)],
-  ];
-
-  for (const [label, value] of rows) {
-    const row = makeElement('div');
-    row.append(makeElement('dt', label), makeElement('dd', value));
-    details.append(row);
-  }
+  appendDetails(details, lineFields(line));
   item.append(details);
   return item;
 }
 
+function receiptText(data) {
+  const formatFields = fields => fields.map(([label, value]) => label + ' — ' + value).join('\n');
+  const positions = data.lines.map(line => formatFields(lineFields(line))).join('\n\n');
+  return [
+    'Демо KIRIW · Тестовая оптовая заявка для питомника «Рыжики»',
+    'Статус — ' + availabilityStatus,
+    formatFields(buyerFields(data)),
+    'Позиции заявки\n\n' + positions,
+    'Итого без НДС — ' + rubles.format(orderTotal(data.lines)),
+    orderNotes.join('\n'),
+  ].join('\n\n');
+}
+
+async function copyReceipt(data) {
+  const feedback = document.querySelector('#copy-feedback');
+  const backup = document.querySelector('#copy-text');
+  const copyButton = document.querySelector('#copy-order');
+  const text = receiptText(data);
+
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      backup.hidden = true;
+      feedback.textContent = 'Заявка скопирована.';
+      return;
+    } catch {
+      // Some browsers require selecting page text before copying.
+    }
+  }
+
+  backup.value = text;
+  backup.hidden = false;
+  backup.focus();
+  backup.select();
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {
+    // Leave the selected text available for manual copying.
+  }
+  if (copied) {
+    backup.hidden = true;
+    copyButton.focus({ preventScroll: true });
+  }
+  feedback.textContent = copied ? 'Заявка скопирована.' : 'Текст выделен. Его можно скопировать вручную.';
+}
+
 function openReceipt() {
-  setSheet('receipt-template', 'Рыжики · Вид для менеджера');
-  document.querySelector('#receipt-lines').replaceChildren(...receipt.map(receiptEntry));
-  document.querySelector('#receipt-total').textContent = rubles.format(orderTotal(receipt));
+  setSheet('receipt-template', 'Демо KIRIW · Вид для менеджера');
+  document.querySelector('#receipt-status').textContent = availabilityStatus;
+  appendDetails(document.querySelector('#receipt-buyer'), buyerFields(receipt));
+  document.querySelector('#receipt-lines').replaceChildren(...receipt.lines.map(receiptEntry));
+  document.querySelector('#receipt-total').textContent = rubles.format(orderTotal(receipt.lines));
+  renderOrderNotes('receipt-terms');
+  document.querySelector('#copy-order').addEventListener('click', () => copyReceipt(receipt));
   document.querySelector('.continue').addEventListener('click', returnToCatalog);
   presentSheet();
 }
 
 function openRequest() {
-  if (cart.size === 0 && receipt.length) openReceipt();
+  if (cart.size === 0 && receipt) openReceipt();
   else openCart();
 }
 
@@ -431,6 +584,8 @@ sheet.addEventListener('close', () => {
   opener = null;
 });
 
+tryOrder.disabled = false;
+tryOrder.addEventListener('click', () => openPlant(plants.get(26), { size: 'C25', count: 8 }));
 cartTrigger.disabled = false;
 cartTrigger.addEventListener('click', openRequest);
 quickCart.addEventListener('click', openRequest);
