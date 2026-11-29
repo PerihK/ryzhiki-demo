@@ -13,8 +13,13 @@
   <script src="./plant-photos.js" defer></script>
   <link rel="stylesheet" href="./manager.css?v=plant-cards">
   <script src="./demo-store.js?v=plant-cards" defer></script>
-  <script src="./order.js?v=plant-cards" defer></script>
+  <script src="./order.js?v=garden-edition" defer></script>
   <script src="./manager.js?v=plant-cards" defer></script>
+  <script>
+    if (new URLSearchParams(location.search).get('view') === 'garden') document.documentElement.classList.add('garden-route');
+  </script>
+  <link rel="stylesheet" href="./garden-experience.css?v=edition">
+  <script src="./garden-experience.js?v=edition" defer></script>
 </head>
 <body id="top">
   <div id="shop-view">
@@ -77,6 +82,96 @@
     </aside>
   </div>
   </div>
+
+  <section class="garden-experience" id="garden-experience" aria-labelledby="edition-title" hidden>
+    <header class="layout edition-header">
+      <a class="wordmark" href="?view=garden" aria-label="Рыжики, в начало">
+        <span class="flower-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>Рыжики</span>
+      </a>
+      <nav aria-label="Навигация по витрине">
+        <a href="#scene-plan">Ведомость</a>
+        <a href="#catalog">Каталог</a>
+        <a href="?view=manager">Кабинет менеджера</a>
+      </nav>
+      <button class="edition-cart" id="edition-cart" type="button" aria-haspopup="dialog">
+        Заявка <span id="edition-count" hidden></span>
+      </button>
+    </header>
+
+    <div class="layout edition-intro">
+      <div>
+        <p class="overline">Питомник · Ленинградская область</p>
+        <h1 id="edition-title">Сад, который<br><em>можно собрать</em></h1>
+      </div>
+      <div class="edition-instructions">
+        <p>Нажмите на растение в саду. Посмотрите контейнеры и остатки или добавьте всю посадку в оптовую заявку.</p>
+        <a class="text-link" href="#scene-plan">К ведомости посадки</a>
+      </div>
+    </div>
+
+    <div class="layout edition-stage">
+      <div class="scene-switch" role="group" aria-label="Выбор посадки">
+        <button type="button" data-scene="pines" aria-pressed="true">Под кронами сосен</button>
+        <button type="button" data-scene="edge" aria-pressed="false">Светлая опушка</button>
+      </div>
+      <div class="scene-layout">
+        <figure class="scene-figure">
+          <div class="scene-picture">
+            <img id="scene-image" src="./assets/haaga-park-1660.webp" srcset="./assets/haaga-park-840.webp 840w, ./assets/haaga-park-1660.webp 1660w" sizes="(max-width: 840px) 92vw, 63vw" alt="" width="1660" height="1245" loading="lazy">
+            <div id="scene-points" class="scene-points" role="group" aria-label="Растения на фотографии"></div>
+            <p class="scene-photo-title" id="scene-photo-title"></p>
+          </div>
+          <figcaption class="scene-caption" id="scene-caption"></figcaption>
+        </figure>
+        <aside class="scene-inspector" aria-labelledby="scene-plant-name">
+          <div class="scene-specimen">
+            <div>
+              <p class="overline" id="scene-plant-kind"></p>
+              <h2 id="scene-plant-name"></h2>
+            </div>
+            <img id="scene-plant-photo" width="180" height="180" alt="" loading="lazy" hidden>
+          </div>
+          <p class="scene-plant-note" id="scene-plant-note"></p>
+          <form id="scene-plant-form" novalidate>
+            <fieldset class="scene-sizes">
+              <legend>Контейнер · Демо-остаток</legend>
+              <div id="scene-size-options"></div>
+            </fieldset>
+            <div class="scene-single-pricing">
+              <div>
+                <label for="scene-quantity">Количество, шт.</label>
+                <input id="scene-quantity" type="text" inputmode="numeric" value="1" maxlength="4" required>
+              </div>
+              <p><output id="scene-single-total" for="scene-quantity"></output><small>без НДС</small></p>
+            </div>
+            <p id="scene-single-feedback" class="scene-feedback" role="status"></p>
+            <button class="button button-gold" id="scene-add-plant" type="submit">Добавить в заявку</button>
+          </form>
+        </aside>
+      </div>
+    </div>
+
+    <section class="scene-board layout" id="scene-plan" aria-labelledby="scene-plan-title">
+      <header>
+        <p class="overline">Оптовая ведомость</p>
+        <h2 id="scene-plan-title">Состав посадки</h2>
+        <p id="scene-plan-intro"></p>
+        <p class="scene-plan-note">Можно менять количество. Цены без НДС. Остатки демонстрационные.</p>
+      </header>
+      <form class="scene-plan-form" id="scene-plan-form" novalidate>
+        <ul id="scene-plan-lines"></ul>
+        <div class="scene-plan-controls">
+          <div>
+            <p>Итого без НДС</p>
+            <output id="scene-plan-total"></output>
+          </div>
+          <button class="button button-dark" id="scene-add-plan" type="submit">Добавить всю посадку</button>
+        </div>
+        <p id="scene-plan-feedback" class="scene-feedback" role="status"></p>
+      </form>
+    </section>
+  </section>
 
   <main>
     <section class="collections layout" id="collections" aria-labelledby="collections-title">
@@ -198,7 +293,7 @@
     </div>
     <details class="layout photo-credits" id="photo-credits">
       <summary>Источники фотографий</summary>
-      <p>Фотографии с Wikimedia Commons. Для сайта изменены размер, формат и кадрирование превью. Садовые сцены — визуализации концепта.</p>
+      <p>Фотографии с Wikimedia Commons. Для сайта изменены размер, формат и кадрирование превью. Эскизы посадок — визуализации концепта.</p>
       <ul id="photo-credits-list"></ul>
     </details>
   </footer>

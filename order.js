@@ -760,6 +760,14 @@ function parsePlantList(text) {
   return { entries, errors };
 }
 
+function addCartEntries(entries) {
+  for (const [key, line] of entries) {
+    cart.set(key, { ...line, count: line.count + (cart.get(key)?.count ?? 0) });
+  }
+  updateCartButtons();
+  openCart();
+}
+
 function openPlantList() {
   setSheet('list-template', 'Демо KIRIW · Ведомость');
   const area = document.querySelector('#list-input');
@@ -795,11 +803,7 @@ function openPlantList() {
   add.addEventListener('click', () => {
     const { entries, errors } = check();
     if (errors.length || !entries.size) return;
-    for (const [key, line] of entries) {
-      cart.set(key, { ...line, count: line.count + (cart.get(key)?.count ?? 0) });
-    }
-    updateCartButtons();
-    openCart();
+    addCartEntries(entries);
   });
   presentSheet();
 }
