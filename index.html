@@ -10,16 +10,23 @@
   <link rel="icon" href="./assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="./styles.css?v=plant-cards-2">
   <script src="./catalog-data.js" defer></script>
+  <link rel="stylesheet" href="./wholesale-price.css">
+  <script src="./wholesale-price-data.js" defer></script>
+  <script src="./wholesale-price.js" defer></script>
   <script src="./plant-photos.js" defer></script>
   <link rel="stylesheet" href="./manager.css?v=plant-cards">
-  <script src="./demo-store.js?v=plant-cards" defer></script>
-  <script src="./order.js?v=garden-edition" defer></script>
-  <script src="./manager.js?v=plant-cards" defer></script>
+  <script src="./demo-store.js?v=wholesale-price" defer></script>
+  <script src="./order.js?v=wholesale-price" defer></script>
+  <script src="./wholesale-price-screen.js" defer></script>
+  <script src="./manager.js?v=wholesale-price" defer></script>
+  <script src="./wholesale-price-import.js" defer></script>
   <script>
-    if (new URLSearchParams(location.search).get('view') === 'garden') document.documentElement.classList.add('garden-route');
+    const view = new URLSearchParams(location.search).get('view');
+    if (view === 'garden') document.documentElement.classList.add('garden-route');
+    if (location.hash === '#price' && view !== 'manager') document.documentElement.classList.add('price-route');
   </script>
   <link rel="stylesheet" href="./garden-experience.css?v=edition">
-  <script src="./garden-experience.js?v=edition" defer></script>
+  <script src="./garden-experience.js?v=edition-price" defer></script>
 </head>
 <body id="top">
   <div id="shop-view">
@@ -29,7 +36,7 @@
   <div class="front">
     <picture class="hero-picture">
       <source media="(max-width: 720px)" srcset="./assets/cover-mobile.webp">
-      <img src="./assets/cover-1774.webp" srcset="./assets/cover-1120.webp 1120w, ./assets/cover-1774.webp 1774w" sizes="100vw" width="1774" height="887" alt="" fetchpriority="high">
+      <img src="./assets/cover-1774.webp" srcset="./assets/cover-1120.webp 1120w, ./assets/cover-1774.webp 1774w" sizes="100vw" width="1774" height="887" alt="" loading="lazy" fetchpriority="high">
     </picture>
 
     <header class="masthead layout">
@@ -38,7 +45,7 @@
         <span>Рыжики</span>
       </a>
       <nav aria-label="Основная навигация">
-        <a href="#collections">Коллекции</a>
+        <a href="#price">Оптовый прайс</a>
         <a href="#gardens">Композиции</a>
         <a href="#catalog">Каталог</a>
       </nav>
@@ -51,9 +58,9 @@
       <div class="hero-copy">
         <p class="overline hero-place">Питомник · Ленинградская область</p>
         <h1 id="hero-title">Растения<br><span>северного сада</span></h1>
-        <p class="hero-description">Оптовый каталог с остатками по контейнерам. Соберите ведомость растений и передайте её менеджеру.</p>
+        <p class="hero-description">Укажите количество в оптовом прайсе и соберите заявку для менеджера питомника.</p>
         <div class="hero-actions">
-          <button class="button button-gold" id="try-order" type="button" aria-haspopup="dialog" disabled>Попробовать оптовый заказ</button>
+          <a class="button button-gold" href="#price">Открыть оптовый прайс</a>
           <a class="text-link" href="#catalog">Открыть каталог</a>
           <a class="text-link" href="?view=manager">Кабинет менеджера</a>
         </div>
@@ -71,7 +78,7 @@
           <p class="overline">Демо-остатки</p>
           <h2 id="hero-stock-title">Angels Blush</h2>
         </div>
-        <img src="./assets/plants/angels-blush-thumb.webp" alt="" width="180" height="180">
+        <img src="./assets/plants/angels-blush-thumb.webp" alt="" width="180" height="180" loading="lazy">
       </div>
       <dl class="hero-stock-numbers">
         <div><dt>C3</dt><dd data-hero-stock="C3">—</dd></div>
@@ -83,6 +90,45 @@
   </div>
   </div>
 
+  <main class="price-screen" id="price" aria-labelledby="price-title">
+    <div class="layout">
+      <header class="price-masthead">
+        <a class="wordmark" href="#top" aria-label="Рыжики, на главную">
+          <span class="flower-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span>Рыжики</span>
+        </a>
+        <span class="price-demo">Демо KIRIW</span>
+        <a href="#catalog">Каталог с фото</a>
+      </header>
+      <header class="price-heading">
+        <div>
+          <h1 id="price-title" tabindex="-1">Оптовый прайс</h1>
+          <p id="price-edition"></p>
+        </div>
+        <a class="price-download" href="https://ryzhiki.com/price/">Скачать Excel</a>
+      </header>
+      <div class="price-tools">
+        <label class="price-search-field"><span class="visually-hidden">Поиск по сорту</span><input id="price-query" type="search" placeholder="Найти сорт" autocomplete="off"></label>
+        <label class="price-group-field"><span class="visually-hidden">Группа растений</span><select id="price-group"></select></label>
+        <button class="price-show-selected" type="button" id="price-selected" aria-pressed="false" hidden>Выбранные</button>
+      </div>
+      <noscript><p>Для выбора количества и расчёта заявки включите JavaScript. Прайс можно скачать по ссылке выше.</p></noscript>
+      <p id="price-results" class="visually-hidden" role="status"></p>
+      <div class="price-rows" id="price-rows"></div>
+      <p class="price-related">Другой способ <button class="text-link" id="price-paste" type="button" aria-haspopup="dialog">Вставить список из Excel</button></p>
+    </div>
+    <div class="price-summary">
+      <div class="layout price-summary-inner">
+        <div class="price-summary-meta">
+          <p id="price-cart-count">Позиции не выбраны</p>
+          <p id="price-total" aria-live="polite">0 ₽ <small>без НДС</small></p>
+          <p id="price-minimum">Минимум 50 000 ₽</p>
+        </div>
+        <button class="button button-dark" id="price-review" type="button" aria-haspopup="dialog" disabled>Перейти к заявке</button>
+      </div>
+    </div>
+  </main>
+
   <section class="garden-experience" id="garden-experience" aria-labelledby="edition-title" hidden>
     <header class="layout edition-header">
       <a class="wordmark" href="?view=garden" aria-label="Рыжики, в начало">
@@ -91,6 +137,7 @@
       </a>
       <nav aria-label="Навигация по витрине">
         <a href="#scene-plan">Ведомость</a>
+        <a href="#price">Прайс</a>
         <a href="#catalog">Каталог</a>
         <a href="?view=manager">Кабинет менеджера</a>
       </nav>
@@ -429,7 +476,7 @@
           <span class="flower-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           <span>Рыжики</span>
         </a>
-        <a class="text-link" href="./index.html#catalog">Каталог покупателя</a>
+        <a class="text-link" href="./index.html#price">Оптовый прайс</a>
       </div>
     </header>
     <main class="layout work-main">
@@ -442,6 +489,7 @@
       <nav class="work-tabs" aria-label="Разделы рабочего места">
         <button type="button" class="button button-paper" data-work-tab="orders" aria-pressed="true">Заявки</button>
         <button type="button" class="button button-paper" data-work-tab="stock" aria-pressed="false">Остатки</button>
+        <button type="button" class="button button-paper" data-work-tab="price" aria-pressed="false">Прайс</button>
       </nav>
       <div id="work-orders" class="work-orders">
         <aside class="work-queue" aria-labelledby="queue-title">
@@ -460,6 +508,20 @@
         <p class="result-note" id="stock-result" role="status"></p>
         <div id="stock-rows" class="stock-rows"></div>
         <button type="button" class="button button-paper" id="more-stock" hidden>Показать ещё</button>
+      </section>
+      <section id="work-price" class="work-stock work-price" aria-labelledby="work-price-title" hidden>
+        <header>
+          <h2 id="work-price-title">Обновить прайс из Excel</h2>
+          <p>Загрузка меняет прайс только в этом браузере. Файл остаётся на устройстве.</p>
+          <p id="work-price-active"></p>
+        </header>
+        <div class="work-price-controls">
+          <label for="work-price-file">Файл .xlsx</label>
+          <input id="work-price-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <button class="button button-dark" id="work-price-apply" type="button" disabled>Применить прайс</button>
+        </div>
+        <p id="work-price-feedback" role="status"></p>
+        <ul id="work-price-errors" hidden></ul>
       </section>
     </main>
   </div>

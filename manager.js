@@ -10,6 +10,7 @@
 
   const ordersPanel = document.querySelector('#work-orders');
   const stockPanel = document.querySelector('#work-stock');
+  const pricePanel = document.querySelector('#work-price');
   const queue = document.querySelector('#work-queue');
   const card = document.querySelector('#work-card');
   const queueFilter = document.querySelector('#queue-filter');
@@ -29,7 +30,8 @@
   const stockNotices = new Map();
   let state = DemoStore.read();
   let active = url.searchParams.get('request');
-  let mode = url.searchParams.get('tab') === 'stock' ? 'stock' : 'orders';
+  const initialTab = url.searchParams.get('tab');
+  let mode = ['stock', 'price'].includes(initialTab) ? initialTab : 'orders';
   let stockLimit = 8;
   let busy = false;
 
@@ -64,7 +66,7 @@
   function recordAddress() {
     if (active) url.searchParams.set('request', active);
     else url.searchParams.delete('request');
-    if (mode === 'stock') url.searchParams.set('tab', 'stock');
+    if (mode !== 'orders') url.searchParams.set('tab', mode);
     else url.searchParams.delete('tab');
     history.replaceState(null, '', url);
   }
@@ -90,9 +92,10 @@
     document.querySelector('#manager-storage').hidden = DemoStore.persistent();
     ordersPanel.hidden = mode !== 'orders';
     stockPanel.hidden = mode !== 'stock';
+    pricePanel.hidden = mode !== 'price';
     tabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.workTab === mode)));
     if (mode === 'stock') renderStock();
-    else renderOrders();
+    if (mode === 'orders') renderOrders();
   }
 
   function renderOrders() {
@@ -134,9 +137,9 @@
       ['Покупатель', order.buyer.company],
       ['Контакт', order.buyer.name, order.buyer.phone, order.buyer.email],
       ['Проект', order.project], ['Получение', order.method, order.date], ['Примечание', order.note],
-      ['Сорт', 'Контейнер', 'Запрошено, шт.', 'К сверке / Подтверждено, шт.', 'Цена за шт. без НДС', 'Запрошено, ₽ без НДС', 'По указанному количеству, ₽ без НДС'],
-      ...order.lines.map(line => [line.name, line.size, line.count, line.confirmed, line.price, line.price * line.count, line.price * line.confirmed]),
-      ['Сумма', '', '', '', '', DemoStore.sum(order.lines), DemoStore.sum(order.lines, 'confirmed')],
+      ['Сорт', 'Контейнер', 'Размер', 'Запрошено, шт.', 'К сверке / Подтверждено, шт.', 'Цена за шт. без НДС', 'Запрошено, ₽ без НДС', 'По указанному количеству, ₽ без НДС'],
+      ...order.lines.map(line => [line.name, line.size, line.dimension ?? '', line.count, line.confirmed, line.price, line.price * line.count, line.price * line.confirmed]),
+      ['Сумма', '', '', '', '', '', DemoStore.sum(order.lines), DemoStore.sum(order.lines, 'confirmed')],
     ];
 
     function cell(value) {
@@ -162,7 +165,7 @@
     orderTitle.tabIndex = -1;
     const top = el('header', '', 'order-card-heading');
     const heading = el('div');
-    heading.append(orderTitle, el('p', stamp.format(new Date(order.created)), 'work-muted'));
+    heading.append(orderTitle, el('p', 'Тестовая заявка · ' + stamp.format(new Date(order.created)), 'work-muted'));
     top.append(heading, statusBadge(order.status));
 
     const buyer = facts([
@@ -184,17 +187,22 @@
       const item = el('li', '', 'work-line');
       const heading = el('div', '', 'work-line-heading');
       const identity = el('div');
-      identity.append(el('p', line.name, 'work-plant-name'), el('p', line.size + ' · ' + rubles.format(line.price) + ' за шт.', 'work-muted'));
-      const available = DemoStore.stock(state, line.key).available;
+      identity.append(el('p', line.name, 'work-plant-name'), el('p', lineSize(line) + ' · ' + rubles.format(line.price) + ' за шт.', 'work-muted'));
+      const available = DemoStore.orderStock(state, line)?.available;
       const required = order.status === 'confirmed' ? line.confirmed : line.count;
-      const label = available >= required ? 'Доступно ' + available + ' шт.'
-        : 'Не хватает ' + (required - available) + ' шт.';
+      const label = available === undefined ? 'Наличие уточняется'
+        : available >= required ? 'Демо-остаток ' + available + ' шт.'
+          : 'В демо не хватает ' + (required - available) + ' шт.';
       if (order.status === 'reserved' || order.status === 'cancelled') heading.append(identity);
-      else heading.append(identity, el('span', label, available >= required ? 'work-available' : 'work-shortage'));
+      else {
+        const appearance = available === undefined ? 'work-muted'
+          : available >= required ? 'work-available' : 'work-shortage';
+        heading.append(identity, el('span', label, appearance));
+      }
       const lineFacts = el('div', '', 'work-line-facts');
       lineFacts.append(facts([
         ['Запрошено', integers.format(line.count) + ' шт.'],
-        ['Свободно сейчас', integers.format(available) + ' шт.'],
+        ...(available === undefined ? [] : [['Свободно в демо', integers.format(available) + ' шт.']]),
       ], 'work-facts'));
       if (editable) {
         const field = el('label', 'К согласованию', 'work-quantity');
@@ -295,7 +303,7 @@
         const rowTotal = lineTotals.get(line.key);
         rowTotal.textContent = 'По позиции без НДС · ' + (count === null ? '—' : rubles.format(line.price * count));
         if (!input) return line;
-        const available = DemoStore.stock(state, line.key).available;
+        const available = DemoStore.orderStock(state, line)?.available ?? Infinity;
         const ok = count !== null && count <= available && count <= line.count;
         if (ok) input.removeAttribute('aria-invalid');
         else input.setAttribute('aria-invalid', 'true');
@@ -339,7 +347,7 @@
     const guidance = order.status === 'confirmed'
       ? 'Бронь появится после отметки тестовой предоплаты. Доступность будет проверена повторно.'
       : order.status === 'reserved' ? 'Деморезерв уже вычтен из доступного количества в каталоге.'
-      : 'Цены из прайса от 20.04.2026, без НДС. Наличие и условия подтверждает питомник.';
+      : priceSource(order.lines) + ' Цены без НДС. Наличие и условия подтверждает питомник.';
     card.replaceChildren(top, buyer, form, el('p', guidance, 'work-muted work-guidance'), history);
     refresh();
   }

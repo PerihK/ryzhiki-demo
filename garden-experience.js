@@ -268,7 +268,7 @@
   }
 
   edition.hidden = false;
-  document.title = 'Сад, который можно собрать · Рыжики';
+  if (location.hash !== '#price') document.title = 'Сад, который можно собрать · Рыжики';
   sceneTabs.forEach(tab => tab.addEventListener('click', () => selectScene(tab.dataset.scene)));
   quantity.addEventListener('input', renderPlantOrder);
   sizeOptions.addEventListener('change', event => {

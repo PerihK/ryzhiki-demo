@@ -10,7 +10,6 @@ const stockFilter = document.querySelector('#stock-filter');
 const openList = document.querySelector('#open-list');
 const showMore = document.querySelector('#show-more');
 const paletteFilter = document.querySelector('#palette-filter');
-const tryOrder = document.querySelector('#try-order');
 const cartTrigger = document.querySelector('#cart-trigger');
 const cartCount = document.querySelector('#cart-count');
 const quickCart = document.querySelector('#quick-cart');
@@ -31,18 +30,12 @@ const palettes = {
 };
 
 const rubles = new Intl.NumberFormat('ru-RU', {
-  style: 'currency', currency: 'RUB', maximumFractionDigits: 0,
+  style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2,
 });
 const integers = new Intl.NumberFormat('ru-RU');
 const maxQuantity = DemoStore.maxQuantity;
 const pageSize = 8;
 const orderMinimum = DemoStore.minimum;
-const orderNotes = [
-  'В демо минимум ' + rubles.format(orderMinimum) + ' считается по сумме позиций без НДС до скидки.',
-  'Цены из прайса от 20.04.2026. Наличие, скидку и условия подтверждает питомник.',
-  'После подтверждения заказа потребуется предоплата 20% для бронирования растений.',
-  'Тестовая заявка доступна в кабинете этого браузера. Реальной оплаты и отправки нет.',
-];
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'Europe/Moscow' });
 
 let group = 'all';
@@ -50,7 +43,7 @@ let palette = null;
 let limit = pageSize;
 let draft = {};
 try { draft = JSON.parse(sessionStorage.getItem('ryzhiki-customer-draft') || '{}'); } catch { /* Optional storage. */ }
-const cart = new Map((draft.lines ?? []).filter(line => DemoStore.variants.has(line.key)).map(line => [line.key, line]));
+const cart = new Map((draft.lines ?? []).filter(line => line.origin === 'price' || DemoStore.variants.has(line.key)).map(line => [line.key, line]));
 const delivery = { project: '', method: 'Самовывоз', date: DemoStore.dateIn(14), ...draft.delivery };
 let receipt = DemoStore.read().orders.find(order => order.id === draft.receipt) ?? null;
 let opener = null;
@@ -154,6 +147,7 @@ function productRow(plant, state) {
 }
 
 function renderCatalog() {
+  if (location.hash === '#price') return;
   const query = normalize(search.value);
   const state = DemoStore.read();
   const scope = palette ? palettes[palette].ids.map(id => plants.get(id)) : orderedPlants;
@@ -260,6 +254,10 @@ function presentSheet() {
 }
 
 function returnToCatalog() {
+  if (location.hash === '#price') {
+    sheet.close();
+    return;
+  }
   opener = document.querySelector('#catalog-title');
   sheet.close();
   catalog.scrollIntoView();
@@ -276,6 +274,7 @@ function updateCartButtons() {
 
   quickCart.hidden = count === 0 && !receipt;
   quickCart.textContent = count ? 'Заявка · ' + integers.format(count) + ' шт.' : 'Тестовая заявка';
+  window.dispatchEvent(new Event('ryzhiki-cart-change'));
 }
 
 function inputQuantity(input) {
@@ -428,7 +427,8 @@ function openPlant(plant, initial = {}) {
       return;
     }
 
-    cart.set(key, { key, name: plant.name, size, price, count: combined });
+    const previous = cart.get(key);
+    cart.set(key, { ...(previous?.origin === 'price' ? previous : { key, name: plant.name, size, price }), count: combined });
     updateCartButtons();
     openCart();
   });
@@ -439,20 +439,38 @@ function openPlant(plant, initial = {}) {
 }
 
 function orderTotal(lines) {
-  return Array.from(lines).reduce((total, line) => total + line.price * line.count, 0);
+  return DemoStore.sum(Array.from(lines));
 }
 
-function renderOrderNotes(id) {
+function lineSize(line) {
+  return [line.size, line.dimension].filter(Boolean).join(' · ');
+}
+
+function priceSource(lines) {
+  const editions = [...new Set(Array.from(lines, line =>
+    line.origin === 'price' ? line.edition : ORIGINAL_WHOLESALE_PRICE.edition))].filter(Boolean);
+  return editions.length ? 'Цены из прайса от ' + editions.join(', ') + '.'
+    : 'Цены из оптового прайса.';
+}
+
+function orderNotes(lines) {
+  return [
+    'В демо минимум ' + rubles.format(orderMinimum) + ' считается по сумме позиций без НДС до скидки.',
+    priceSource(lines) + ' Наличие, скидку и условия подтверждает питомник.',
+    'После подтверждения заказа потребуется предоплата 20% для бронирования растений.',
+    'Тестовая заявка доступна в кабинете этого браузера. Реальной оплаты и отправки нет.',
+  ];
+}
+
+function renderOrderNotes(id, lines) {
   const block = document.getElementById(id);
-  block.append(...orderNotes.map(note => makeElement('p', note)));
+  block.replaceChildren(...orderNotes(lines).map(note => makeElement('p', note)));
 }
 
 function cartRow(line, updateLine, removeLine) {
   const row = document.querySelector('#cart-line-template').content.firstElementChild.cloneNode(true);
   row.querySelector('.cart-plant').textContent = line.name;
-  row.querySelector('.cart-details').textContent = line.size + ' · ' + rubles.format(line.price) + ' за шт. без НДС';
-
-  const description = line.name + ', ' + line.size;
+  const description = line.name + ', ' + lineSize(line);
   const input = row.querySelector('input');
   row.dataset.key = line.key;
   input.value = String(line.count);
@@ -511,33 +529,40 @@ function openCart() {
     const valid = invalidLines.size === 0;
     const remaining = Math.max(0, orderMinimum - amount);
     const shortages = [];
+    const missing = [];
     const candidates = [];
 
     for (const row of lines.children) {
       const line = cart.get(row.dataset.key);
-      const available = DemoStore.stock(state, line.key).available;
-      const shortage = line.count > available;
+      const fromPrice = line.origin === 'price';
+      const current = fromPrice && WholesalePrice.current().byKey.get(line.key);
+      const unavailable = fromPrice && !current;
+      const available = fromPrice ? maxQuantity : DemoStore.stock(state, line.key).available;
+      const shortage = unavailable || line.count > available;
       const extra = Math.ceil(remaining / line.price);
       row.classList.toggle('cart-shortage', shortage);
-      row.querySelector('.cart-details').textContent = line.size + ' · ' + rubles.format(line.price)
-        + ' за шт. без НДС · Доступно ' + integers.format(available);
-      if (shortage) shortages.push(line.name + ' ' + line.size);
-      if (remaining && extra <= Math.min(available, maxQuantity) - line.count) {
+      row.querySelector('.cart-details').textContent = lineSize(line) + ' · ' + rubles.format(line.price)
+        + ' за шт. без НДС' + (fromPrice ? '' : ' · Демо-остаток ' + integers.format(available));
+      row.querySelector('.cart-amount').textContent = invalidLines.has(line.key) ? '—' : rubles.format(line.price * line.count);
+      if (unavailable) missing.push(line.name + ' ' + lineSize(line));
+      else if (shortage) shortages.push(line.name + ' ' + lineSize(line));
+      if (!unavailable && remaining && extra <= Math.min(available, maxQuantity) - line.count) {
         candidates.push({ row, line, extra, value: extra * line.price });
       }
     }
 
     suggestion = candidates.sort((a,b)=>a.value-b.value || a.extra-b.extra)[0];
-    fill.hidden = !valid || shortages.length > 0 || !suggestion;
+    fill.hidden = !valid || shortages.length > 0 || missing.length > 0 || !suggestion;
     if (!fill.hidden) fill.textContent = 'Добавить ' + integers.format(suggestion.extra) + ' шт. ' + suggestion.line.name + ' ' + suggestion.line.size;
     total.value = valid ? rubles.format(amount) : '—';
     if (!valid) minimum.textContent = 'Укажите количество от 1 до ' + integers.format(maxQuantity) + ' для каждой позиции.';
+    else if (missing.length) minimum.textContent = 'Позиции сняты с прайса. Уберите из заявки: ' + missing.join(', ') + '.';
     else if (shortages.length) minimum.textContent = 'Проверьте остаток: ' + shortages.join(', ') + '.';
     else if (remaining) minimum.textContent = 'До минимума ' + rubles.format(remaining);
     else if (!date.value || !date.validity.valid) minimum.textContent = 'Укажите актуальную дату получения.';
     else minimum.textContent = '';
-    description.textContent = cart.size ? 'Количество можно изменить прямо здесь.' : 'Выберите растения и добавьте их из каталога.';
-    submit.disabled = sending || !valid || remaining > 0 || shortages.length > 0 || !date.value || !date.validity.valid;
+    description.textContent = cart.size ? 'Количество можно изменить прямо здесь.' : 'Выберите растения в оптовом прайсе или каталоге.';
+    submit.disabled = sending || !valid || remaining > 0 || shortages.length > 0 || missing.length > 0 || !date.value || !date.validity.valid;
     updateCartButtons();
   }
 
@@ -557,7 +582,7 @@ function openCart() {
   }
 
   lines.replaceChildren(...Array.from(cart.values(), line => cartRow(line, updateLine, removeLine)));
-  renderOrderNotes('cart-terms');
+  renderOrderNotes('cart-terms', cart.values());
   refresh();
 
   fill.addEventListener('click', () => {
@@ -586,7 +611,7 @@ function openCart() {
   });
   syncSheet = refresh;
 
-  document.querySelector('.continue').addEventListener('click', returnToCatalog);
+  bindContinue();
   presentSheet();
 }
 
@@ -594,6 +619,7 @@ function lineFields(line) {
   return [
     ['Сорт', line.name],
     ['Контейнер', line.size],
+    ...(line.dimension ? [['Размер', line.dimension]] : []),
     ['Количество', integers.format(line.count) + ' шт.'],
     ['Цена за шт. без НДС', rubles.format(line.price)],
     ['Сумма без НДС', rubles.format(line.count * line.price)],
@@ -639,7 +665,7 @@ function receiptText(data) {
     'Позиции заявки\n\n' + positions,
     'Итого запрошено без НДС — ' + rubles.format(orderTotal(data.lines)),
     ...(data.note ? ['Комментарий менеджера — ' + data.note] : []),
-    orderNotes.join('\n'),
+    orderNotes(data.lines).join('\n'),
   ].join('\n\n');
 }
 
@@ -700,15 +726,21 @@ function openReceipt() {
 
   syncSheet = renderReceipt;
   renderReceipt();
-  renderOrderNotes('receipt-terms');
+  renderOrderNotes('receipt-terms', receipt.lines);
   document.querySelector('#copy-order').addEventListener('click', () => copyReceipt(receipt));
-  document.querySelector('.continue').addEventListener('click', returnToCatalog);
+  bindContinue();
   presentSheet();
 }
 
 function openRequest() {
   if (cart.size === 0 && receipt) openReceipt();
   else openCart();
+}
+
+function bindContinue() {
+  const button = document.querySelector('.continue');
+  if (location.hash === '#price') button.textContent = 'К прайсу';
+  button.addEventListener('click', returnToCatalog);
 }
 
 document.querySelectorAll('[data-garden-plant]').forEach(button => {
@@ -762,7 +794,8 @@ function parsePlantList(text) {
 
 function addCartEntries(entries) {
   for (const [key, line] of entries) {
-    cart.set(key, { ...line, count: line.count + (cart.get(key)?.count ?? 0) });
+    const previous = cart.get(key);
+    cart.set(key, { ...(previous?.origin === 'price' ? previous : line), count: line.count + (previous?.count ?? 0) });
   }
   updateCartButtons();
   openCart();
@@ -816,6 +849,9 @@ for (const filter of [containerFilter, stockFilter]) filter.addEventListener('ch
   renderCatalog();
 });
 openList.addEventListener('click', openPlantList);
+window.addEventListener('hashchange', event => {
+  if (new URL(event.oldURL).hash === '#price') renderCatalog();
+});
 const heroStockButton = document.querySelector('#hero-stock-open');
 
 function renderHeroStock() {
@@ -828,8 +864,6 @@ function renderHeroStock() {
 
 heroStockButton.disabled = false;
 heroStockButton.addEventListener('click', () => openPlant(plants.get(26)));
-tryOrder.disabled = false;
-tryOrder.addEventListener('click', () => openPlant(plants.get(26), { size: 'C25', count: 8 }));
 cartTrigger.disabled = false;
 cartTrigger.addEventListener('click', openRequest);
 quickCart.addEventListener('click', openRequest);
@@ -841,4 +875,18 @@ DemoStore.subscribe(() => {
 renderPhotoCredits();
 renderHeroStock();
 renderCatalog();
-updateCartButtons();
+
+function refreshCartPrices() {
+  const price = WholesalePrice.current();
+  for (const [key, line] of cart) {
+    const current = price.byKey.get(key);
+    if (line.origin === 'price' && current) Object.assign(line, current);
+  }
+  if (sheet.open && document.querySelector('#cart-terms')) {
+    renderOrderNotes('cart-terms', cart.values());
+    syncSheet?.();
+  } else updateCartButtons();
+}
+
+window.addEventListener(WholesalePrice.changeEvent, refreshCartPrices);
+refreshCartPrices();

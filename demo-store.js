@@ -40,7 +40,8 @@ const DemoStore = (() => {
   const subscribers = new Set();
 
   function sum(lines, field = 'count') {
-    return lines.reduce((amount, row) => amount + row.price * (row[field] ?? 0), 0);
+    const cents = lines.reduce((amount, row) => amount + Math.round(row.price * 100) * (row[field] ?? 0), 0);
+    return cents / 100;
   }
 
   function dateIn(days) {
@@ -123,15 +124,26 @@ const DemoStore = (() => {
     return { onSite, reserved, available: Math.max(0, onSite - reserved), updated: state.stock[key]?.at };
   }
 
+  function orderStock(state, line) {
+    return variants.has(line.key) ? stock(state, line.key) : null;
+  }
+
   function createOrder(items, details) {
     return update(state => {
-      const invalid = items.some(item => !variants.has(item.key) || !Number.isInteger(item.count)
-        || item.count < 1 || item.count > maxQuantity);
+      const invalid = items.some(item => !Number.isInteger(item.count) || item.count < 1 || item.count > maxQuantity);
       if (invalid || new Set(items.map(item => item.key)).size !== items.length) {
         throw new Error('Проверьте позиции и количество в заявке.');
       }
-      const lines = items.map(line => makeLine(line.key, line.count));
-      const requiresStock = lines.find(item => item.count > stock(state, item.key).available);
+      const price = WholesalePrice.current();
+      const lines = items.map(line => {
+        if (line.origin !== 'price' && variants.has(line.key)) return makeLine(line.key, line.count);
+        const item = line.origin === 'price' && price.byKey.get(line.key);
+        if (!item || item.price !== line.price || item.edition !== line.edition) {
+          throw new Error('Прайс изменился. Проверьте позиции и сумму заявки.');
+        }
+        return { ...item, count: line.count, confirmed: line.count };
+      });
+      const requiresStock = lines.find(item => item.origin !== 'price' && item.count > stock(state, item.key).available);
       if (requiresStock) throw new Error('Остаток изменился. Проверьте ' + requiresStock.name + ' ' + requiresStock.size + ' в заявке.');
       if (sum(lines) < minimum) throw new Error('Сумма заказа ниже минимальной.');
       const now = new Date().toISOString();
@@ -185,7 +197,8 @@ const DemoStore = (() => {
           if (!Number.isInteger(confirmed) || confirmed < 0 || confirmed > line.count) {
             throw new Error('Укажите количество от 0 до запрошенного по каждой позиции.');
           }
-          if (confirmed > stock(state, line.key).available) {
+          const available = orderStock(state, line)?.available;
+          if (available !== undefined && confirmed > available) {
             throw new Error('Недостаточно: ' + line.name + ' ' + line.size + '. Проверьте доступный остаток.');
           }
           return { ...line, confirmed };
@@ -208,7 +221,7 @@ const DemoStore = (() => {
         order.note = note.trim();
       } else if (action === 'reserve') {
         if (order.status !== 'confirmed') throw new Error('Сначала подтвердите заявку.');
-        const shortage = order.lines.find(line => line.confirmed > stock(state, line.key).available);
+        const shortage = order.lines.find(line => line.confirmed > (orderStock(state, line)?.available ?? Infinity));
         if (shortage) throw new Error('Остаток изменился по позиции ' + shortage.name + ' ' + shortage.size + '. Верните заявку на сверку.');
         order.status = 'reserved';
         event = 'Отмечена тестовая предоплата, растения поставлены в деморезерв.';
@@ -234,7 +247,7 @@ const DemoStore = (() => {
   });
 
   return {
-    minimum, maxQuantity, variants, statuses, sum, stock, read, createOrder, setStock, updateOrder, dateIn,
+    minimum, maxQuantity, variants, statuses, sum, stock, orderStock, read, createOrder, setStock, updateOrder, dateIn,
     subscribe(listener) { subscribers.add(listener); },
     persistent() { return persistent; },
   };
